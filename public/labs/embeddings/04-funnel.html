@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -260,6 +269,7 @@ lesson({
   id: 'funnel', nav: '4. Retrieve → Rerank', ref: '§1.4.5, §2.2',
   title: 'Reranker chỉ chấm được thứ retriever đã đưa vào',
   hook: 'Câu hỏi: "Chính sách hoàn tiền của gói Pro?". Kéo N xuống thấp và xem tài liệu đúng biến mất khỏi LLM.',
+  goal: {"problem": "Reranker chấm chuẩn nhưng chỉ chấm lại N ứng viên mà bước tìm đưa sang. Lấy N quá ít thì đoạn đúng bị loại trước khi tới reranker. Lấy quá nhiều thì chậm và tốn tiền.", "steps": [3, 4], "outcomes": ["Recall và precision nghĩa là gì trong RAG?", "Chọn N (số ứng viên đưa sang rerank) thế nào?", "Vì sao reranker không cứu được đoạn đã bị lọt ở bước tìm?"]},
   terms: [['Recall', 'Trong tất cả tài liệu đúng, hệ thống tìm được bao nhiêu phần. Recall thấp nghĩa là bỏ sót. Retrieve cần recall cao.'], ['Precision', 'Trong những tài liệu hệ thống trả về, bao nhiêu phần là đúng. Precision thấp nghĩa là lẫn nhiều rác. Rerank cần precision cao.'], ['Recall@N', 'Thử với một bộ câu hỏi test biết trước đoạn đúng. Với mỗi câu, lấy N kết quả đầu, xem đoạn đúng có trong đó không. Recall@N là tỉ lệ câu có. Ví dụ 100 câu test, 93 câu có đoạn đúng trong top-20 thì Recall@20 = 93%.'], ['Context window', 'Số token tối đa LLM đọc được trong một lần gọi. Kho tài liệu lớn hơn nhiều, nên chỉ đưa vào vài đoạn tốt nhất.'], ['Hallucination', 'LLM bịa ra câu trả lời nghe hợp lý nhưng không có trong nguồn. Dễ xảy ra khi không thấy đoạn đúng.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online, có trợ lý chat trả lời khách dựa trên khoảng 1 triệu đoạn chính sách, hướng dẫn và mô tả sản phẩm. Khách hỏi <i>"Gói Pro hoàn tiền thế nào?"</i>. Đoạn đúng ("Gói Pro hoàn tiền trong 14 ngày") chỉ đứng thứ 7 theo độ gần vector. Nếu hệ thống chỉ lấy top-3, trợ lý sẽ trả lời bằng chính sách của gói Basic, và khách nhận thông tin sai.',
@@ -471,8 +481,18 @@ lesson({
   }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -529,7 +549,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),

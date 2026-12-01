@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -304,6 +313,7 @@ lesson({
   id: 'hybrid', nav: '8. Hybrid + RRF', ref: '§1.4.4, §3.5',
   title: 'Keyword giỏi mã số, embedding giỏi diễn đạt: gộp theo thứ hạng',
   hook: 'Chọn một loại query, rồi kéo k. Xem tài liệu đúng (viền xanh) đi từ hai bảng riêng lên bảng gộp thế nào.',
+  goal: {"problem": "Khách lúc gõ mã đơn \"SV-4812\", lúc gõ câu tự nhiên. Embedding hiểu ý nhưng hay trượt mã chính xác. Tìm theo từ khoá thì ngược lại. Cần kết hợp cả hai.", "steps": [3], "outcomes": ["Khi nào tìm theo từ khoá (BM25) thắng embedding, và ngược lại?", "Gộp hai danh sách kết quả bằng RRF thế nào?", "Vì sao gộp theo thứ hạng thay vì cộng điểm?"]},
   terms: [['BM25 / sparse', 'Tìm theo từ khoá: đoạn nào chứa nhiều từ của câu hỏi, đặc biệt từ hiếm, thì điểm cao. Giống full-text search của Elasticsearch hay Postgres. Gọi là sparse vì vector của nó toàn số 0, chỉ vài vị trí có giá trị.'], ['Dense', 'Tìm theo embedding. Gọi là dense vì vector đầy đủ số ở mọi vị trí.'], ['Exact match', 'Khớp chính xác từng ký tự. Cần cho mã đơn, mã lỗi, tên riêng. Embedding thường không giữ được.'], ['Hạng (rank)', 'Vị trí trong danh sách xếp hạng: 1, 2, 3... Điểm của BM25 và cosine khác thang đo nên không cộng trực tiếp được, còn hạng thì so sánh được.'], ['RRF', 'Reciprocal Rank Fusion. Điểm của một tài liệu = tổng của 1/(k + hạng) ở từng nhánh. Hạng cao thì được điểm lớn. k = 60 là giá trị mặc định thường dùng.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online, có trợ lý chat trả lời khách dựa trên khoảng 1 triệu đoạn chính sách, hướng dẫn và mô tả sản phẩm. Khách dán mã đơn <i>"PO-2024-001234"</i> vào chat, hoặc gõ <i>"cách làm máy tính chạy nhanh hơn"</i>. Mã đơn cần khớp từng ký tự, câu tự nhiên cần hiểu nghĩa. Một nhánh tìm kiếm không làm tốt cả hai.',
@@ -516,8 +526,18 @@ lesson({
   }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -574,7 +594,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),

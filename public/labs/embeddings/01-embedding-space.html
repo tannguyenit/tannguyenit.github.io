@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -260,6 +269,7 @@ lesson({
   id: 'embedding', nav: '1. Embedding là gì', ref: '§1.1',
   title: 'Biến từ thành tọa độ để máy đo được "gần nghĩa"',
   hook: 'Gán mỗi từ một mã số thì máy chỉ biết "khác nhau". Đặt từ vào không gian, nghĩa gần nhau thì nằm gần nhau.',
+  goal: {"problem": "Khách gõ \"tai nghe bị rè\" nhưng tài liệu viết \"loa phát ra tiếng lạ\". So từng chữ thì không khớp chữ nào. Cần cách để máy biết hai câu cùng nghĩa.", "steps": [1], "outcomes": ["Vì sao gán mã số cho từ không đủ, mà phải biến thành toạ độ (vector)?", "Vì sao nghĩa gần nhau thì vector nằm gần nhau?", "Độ dài vector và việc chuẩn hoá về 1 dùng để làm gì?"]},
   terms: [['Vector', 'Một mảng số thực, ví dụ [0.12, -0.53, 0.88, ...]. Với embedding, mảng có từ vài trăm đến vài nghìn phần tử. Bạn có thể coi nó là toạ độ của một điểm trong không gian nhiều chiều.'], ['Chiều (dimension)', 'Số phần tử của mảng. Vector 1536 chiều là mảng 1536 số. Hình dưới dùng 2 chiều để vẽ được, thật ra là hàng trăm đến hàng nghìn.'], ['One-hot', 'Cách biến từ thành số trước khi có embedding. Giả sử từ điển chỉ có 4 từ: mèo, chó, ô tô, xe máy. Mỗi từ thành một dãy 4 ô, toàn số 0, riêng ô đúng vị trí của từ đó là 1. mèo = [1, 0, 0, 0], chó = [0, 1, 0, 0], ô tô = [0, 0, 1, 0]. Hai từ khác nhau không bao giờ có số 1 ở cùng một ô, nên máy thấy "mèo" khác "chó" y hệt như "mèo" khác "ô tô". Giống số căn cước: biết đây là ai, nhưng không biết ai giống ai. Từ điển thật có khoảng 100.000 từ thì mỗi dãy dài 100.000 ô.'], ['Gần nghĩa', 'Hai từ hay xuất hiện trong ngữ cảnh giống nhau thì được đặt gần nhau. "Cat" và "dog" cùng xuất hiện quanh chữ "pet", "feed", nên gần nhau.'], ['Model embedding', 'Một neural network đã huấn luyện sẵn, nhận văn bản và trả về vector. Bạn gọi nó như một API, không tự huấn luyện.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online, có trợ lý chat trả lời khách dựa trên khoảng 1 triệu đoạn chính sách, hướng dẫn và mô tả sản phẩm. Khách gõ <i>"tai nghe không dây bị rè"</i>. Bài hướng dẫn đúng lại có tiêu đề <i>"Khắc phục lỗi âm thanh headphone bluetooth"</i>. Hai câu không có từ nào trùng, nên tìm theo từ khoá sẽ không ra. Hình bên dưới dùng cat và kitten làm bản thu nhỏ của đúng vấn đề này.',
@@ -537,8 +547,18 @@ lesson({
   }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -595,7 +615,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),

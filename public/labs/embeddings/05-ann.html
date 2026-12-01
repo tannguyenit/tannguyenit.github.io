@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -260,6 +269,7 @@ lesson({
   id: 'ann', nav: '5. ANN / HNSW', ref: '§2.1',
   title: 'Tìm láng giềng gần nhất mà không phải so với tất cả',
   hook: 'Bấm vào vùng vẽ để đặt query, rồi chạy hai cách tìm và đếm số phép tính khoảng cách.',
+  goal: {"problem": "Kho có hàng triệu vector. So câu hỏi với từng vector một thì quá chậm. Vector database như Qdrant phải tìm ra các vector gần nhất trong vài mili-giây.", "steps": [2, 3], "outcomes": ["ANN (tìm gần đúng) là gì, và đánh đổi gì so với tìm chính xác?", "HNSW tìm nhanh nhờ đâu?", "Vì sao đôi khi vector gần nhất thật lại bị bỏ sót?"]},
   terms: [['Nearest neighbor', 'Láng giềng gần nhất: vector trong kho gần vector câu hỏi nhất. Đây là phép "tìm kiếm" của vector database.'], ['Brute-force, O(N)', 'So câu hỏi với từng vector một. Thời gian tăng đúng bằng số vector. Giống full table scan khi không có index.'], ['ANN', 'Approximate Nearest Neighbor, tìm láng giềng gần đúng. Chấp nhận thỉnh thoảng bỏ lỡ một kết quả để nhanh hơn rất nhiều.'], ['HNSW', 'Đồ thị nhiều tầng. Hình dung như skip list, hoặc bản đồ: tầng trên là quốc lộ nối vài thành phố, tầng dưới là đường làng nối mọi điểm.'], ['Greedy search', 'Ở mỗi bước chỉ nhìn các láng giềng của nút hiện tại, đi sang nút gần câu hỏi nhất. Hết đường tốt hơn thì dừng, hoặc xuống tầng dưới.'], ['Latency', 'Thời gian từ lúc gửi yêu cầu đến lúc có kết quả, đơn vị mili giây.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online, có trợ lý chat trả lời khách dựa trên khoảng 1 triệu đoạn chính sách, hướng dẫn và mô tả sản phẩm. Trợ lý phải trả lời trong dưới 1 giây. Riêng bước tìm 1 triệu đoạn gần câu hỏi nhất chỉ được phép tốn vài chục mili giây. Mỗi tuần ShopViet lại thêm tài liệu mới, kho chỉ lớn lên.',
@@ -524,8 +534,18 @@ lesson({
   }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -582,7 +602,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),

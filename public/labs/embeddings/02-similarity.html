@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -260,6 +269,7 @@ lesson({
   id: 'similarity', nav: '2. Cosine, dot, L2', ref: '§1.3',
   title: 'Cùng hai vector, ba thước đo cho ba thứ hạng khác nhau',
   hook: 'Kéo đầu mũi tên A, B, C. Thử kéo B dài ra mà giữ nguyên hướng và xem cột nào đổi.',
+  goal: {"problem": "Đã có vector của câu hỏi và của từng tài liệu. Giờ phải chấm \"giống nhau bao nhiêu\" để xếp hạng. Có ba cách đo, và chọn sai cách thì thứ hạng sai.", "steps": [3], "outcomes": ["Cosine, dot product và L2 khác nhau ở đâu?", "Khi nào độ dài vector nên được tính vào điểm, khi nào nên bỏ qua?", "Vì sao RAG gần như luôn dùng cosine (hoặc dot trên vector đã chuẩn hoá)?"]},
   terms: [['Norm / độ dài vector', 'Độ dài mũi tên của vector, tính bằng căn bậc hai của tổng bình phương các phần tử. Hướng mũi tên cho biết "nói về cái gì", độ dài cho biết "bao nhiêu / tự tin cỡ nào".'], ['Cosine similarity', 'Đo góc giữa hai vector, bỏ qua độ dài. Từ -1 đến 1, càng gần 1 càng cùng hướng. Dùng khi chỉ quan tâm "cùng chủ đề hay không".'], ['Dot product', 'Nhân từng cặp phần tử rồi cộng lại. Bằng độ dài × độ dài × cosine, nên vừa xét hướng vừa xét độ dài.'], ['L2 (Euclid)', 'Khoảng cách đường thẳng giữa đầu mút hai mũi tên, như đo bằng thước. Càng nhỏ càng gần.'], ['Chuẩn hoá (normalize)', 'Chia vector cho độ dài của nó để độ dài còn 1. Sau đó cosine, dot, L2 cho cùng thứ hạng.'], ['K-means', 'Thuật toán gom dữ liệu thành K nhóm. Mỗi vòng lặp: gán điểm vào tâm nhóm gần nhất, rồi dời tâm về trung bình cộng của nhóm.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online, có trợ lý chat trả lời khách dựa trên khoảng 1 triệu đoạn chính sách, hướng dẫn và mô tả sản phẩm. Khách hỏi <i>"bảo hành tai nghe bao lâu"</i>. Có hai đoạn cùng nói về bảo hành tai nghe: FAQ một dòng <i>"Tai nghe bảo hành 12 tháng"</i> và trang chính sách dài 3000 từ. Cùng chủ đề thì không nên đoạn nào bị xếp thấp chỉ vì ngắn hơn hay dài hơn. Ngược lại, ở trang chủ ShopViet gợi ý sản phẩm, sản phẩm bán chạy nên được ưu tiên.',
@@ -544,8 +554,18 @@ lesson({
   }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -602,7 +622,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),

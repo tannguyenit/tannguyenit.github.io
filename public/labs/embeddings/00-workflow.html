@@ -119,6 +119,15 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum .verdict b { color: var(--ink); }
 .sum code { font: 500 12.5px var(--mono); }
 
+.goal { margin: 0 0 16px; padding: 14px 16px; background: var(--accent-soft); border-radius: 8px; display: grid; gap: 10px; }
+.goal > b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p { margin: 0; font-size: 15px; }
+.goal .steps { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12.5px; }
+.goal .steps span { padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--mute); background: var(--panel); }
+.goal .steps span.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.goal .steps i { color: var(--mute); font-style: normal; }
+.goal ul { margin: 0; padding-left: 20px; font-size: 14px; }
+.goal li { margin-bottom: 3px; }
 .prob { display: grid; gap: 10px; margin: 0 0 16px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
 .prob .pr { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; font-size: 14px; }
 .prob .pr > b { font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); padding-top: 2px; }
@@ -452,6 +461,7 @@ lesson({
   id: 'workflow', nav: '0. Workflow tổng hợp', ref: '§1.4.5, §2.2, §3',
   title: 'Một câu hỏi của khách đi qua cả hệ thống tìm kiếm',
   hook: 'Bấm các khối để xem chi tiết, chạy hai luồng (xanh lá và cam), kéo chấm cam trong vector database.',
+  goal: {"problem": "Trợ lý chat của ShopViet phải trả lời đúng câu hỏi của khách dựa trên kho tài liệu. Bài này ghép mọi khâu của các bài sau thành một dây chuyền RAG hoàn chỉnh.", "steps": [0, 1, 2, 3, 4, 5], "outcomes": ["Một câu hỏi đi qua những khâu nào trước khi tới LLM?", "Khâu nào chạy một lần lúc nạp dữ liệu, khâu nào chạy mỗi lần khách hỏi?", "Quyết định ở khâu trước (cách cắt chunk, số chiều) ảnh hưởng khâu sau thế nào?"]},
   terms: [['RAG', 'Retrieval-Augmented Generation. Tra cứu tài liệu liên quan trước, rồi mới nhờ LLM trả lời dựa trên những tài liệu đó. Giống backend gọi DB lấy dữ liệu trước khi render trang.'], ['LLM', 'Large Language Model, ví dụ GPT hay Claude. Nhận một đoạn văn (prompt) và sinh ra đoạn văn trả lời. Tính tiền theo số token đưa vào và sinh ra.'], ['Embedding', 'Biến một đoạn văn thành một mảng số (vector) sao cho đoạn có nghĩa gần nhau thì mảng số cũng gần nhau.'], ['Index', 'Cấu trúc dữ liệu dựng sẵn để tìm nhanh, giống index trong database. Ở đây có index cho vector (HNSW) và index cho từ khoá (BM25).'], ['Retrieve / Rerank', 'Retrieve: lọc thô nhanh từ cả kho ra vài chục ứng viên. Rerank: chấm lại kỹ vài chục ứng viên đó để chọn ra vài đoạn tốt nhất.'], ['Top-K', 'K kết quả xếp hạng cao nhất. Top-3 là 3 kết quả đứng đầu.']],
   problem: {
     example: '<b>ShopViet</b> là cửa hàng điện tử online. Khách chat: <i>"Tai nghe Pro X mua tuần trước bị rè, đổi trả được không và cần mang gì?"</i>. Trợ lý phải trả lời đúng theo chính sách hiện hành, kèm nguồn, trong dưới 1 giây, dựa trên khoảng 1 triệu đoạn tài liệu.',
@@ -639,8 +649,18 @@ lesson({
   mount(stage) { mountWorkflowDiagram(stage); }
 });
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+const RAG_STEPS = ['Cắt chunk', 'Embed', 'Lưu & index', 'Tìm ứng viên', 'Rerank', 'LLM trả lời'];
+function goal(g) {
+  const steps = RAG_STEPS.flatMap((s, i) => [...(i ? [el('i', { text: '→' })] : []), el('span', { class: g.steps.includes(i) ? 'on' : '', text: s })]);
+  return el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Nằm ở khâu nào của RAG' }), el('div', { class: 'steps' }, steps),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]);
 }
 
 function problem(p) {
@@ -697,7 +717,7 @@ function deepDive(list) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), l.why.c]),
