@@ -212,7 +212,7 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .iq .mark { display: block; margin-top: 10px; font-size: 13.5px; cursor: pointer; }
 </style></head><body><div class="wrap">
 <div class="topbar"><a href="index.html">← Danh sách lab</a><div class="mid"><a href="08-hybrid.html">← Lab trước</a><a class="off" href="#">Lab sau →</a></div></div>
-<main id="app"></main>
+<main id="lessons"></main>
 <footer class="end"><a href="index.html">← Danh sách lab</a> · Số liệu trong ví dụ giả định chỉ để minh hoạ.</footer></div><script>
 const GOAL = {"problem": "Học xong 9 bài thì dễ nhớ rời rạc: biết tên khái niệm nhưng bị hỏi \"vì sao\" là bí. Bài này nối chúng lại và luyện trả lời bằng bản chất.", "steps": [0, 1, 2, 3, 4, 5], "outcomes": ["Mỗi khâu của RAG giải quyết vấn đề gì và phải trả giá gì?", "Trả lời câu hỏi phỏng vấn trong khoảng 1 phút, kèm ví dụ.", "Khi bị hỏi xoáy \"vì sao\" thì giải thích tiếp thế nào?"]};
 const MAP = [["0", "Workflow", "Câu hỏi đi qua những khâu nào?", "Nạp một lần: cắt, embed, lưu. Mỗi câu hỏi: embed, tìm, rerank, LLM trả lời.", "00-workflow"], ["1", "Embedding", "Khác chữ nhưng cùng nghĩa thì tìm sao?", "Biến văn bản thành vector, nghĩa gần thì vector gần.", "01-embedding-space"], ["2", "Cosine, dot, L2", "Chấm \"giống nhau\" bằng gì?", "Text dùng cosine. Vector dài 1 thì ba cách xếp hạng như nhau.", "02-similarity"], ["3", "Bi / cross-encoder", "Vừa nhanh vừa chuẩn được không?", "Bi-encoder tính sẵn nên nhanh. Cross-encoder đọc cả cặp nên chuẩn.", "03-encoders"], ["4", "Retrieve rồi rerank", "Lấy bao nhiêu ứng viên?", "Tìm rộng để đủ recall, rerank để lấy ít mà đúng.", "04-funnel"], ["5", "ANN, HNSW", "Triệu vector thì tìm sao cho nhanh?", "Đi theo đồ thị hàng xóm, chấp nhận thỉnh thoảng sót.", "05-ann"], ["6", "Chunking", "Cắt tài liệu thế nào?", "Mỗi chunk một ý trọn vẹn, đủ ngữ cảnh để đọc riêng.", "06-chunking"], ["7", "Số chiều, quantization", "Tốn bao nhiêu RAM?", "Giảm số chiều hoặc số bit, rồi đo lại recall.", "07-dimensions"], ["8", "Hybrid, RRF", "Mã lỗi, tên riêng thì sao?", "BM25 cộng semantic, gộp theo điểm đã chuẩn hoá hoặc theo hạng.", "08-hybrid"]];
@@ -222,6 +222,9 @@ const KEY = 'emb-interview-v1';
 let done = {};
 try { done = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(done)); } catch (e) {} };
+const POSTS = {"02-similarity": "cosine-dot-va-l2", "01-embedding-space": "embedding-la-gi", "08-hybrid": "hybrid-search-va-rrf", "04-funnel": "retrieve-roi-rerank", "06-chunking": "chunking-cat-tai-lieu", "07-dimensions": "so-chieu-va-quantization", "05-ann": "ann-va-hnsw", "00-workflow": "rag-workflow-tong-hop", "03-encoders": "bi-encoder-va-cross-encoder", "09-interview": "embeddings-tong-hop-va-phong-van"};
+const standalone = !!document.querySelector('.topbar');
+const labHref = (f) => standalone ? f + '.html' : '/' + POSTS[f] + '/';
 function el(tag, attrs = {}, kids = []) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -239,7 +242,7 @@ const goal = el('section', { class: 'goal' }, [
   el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, GOAL.outcomes.map((o) => el('li', { text: o })))
 ]);
 const map = el('div', { class: 'map' }, MAP.map(([n, name, ask, idea, file]) =>
-  el('a', { class: 'card', href: file + '.html' }, [el('small', { text: 'Bài ' + n + ' · ' + name }), el('b', { text: ask }), el('span', { text: idea })])));
+  el('a', { class: 'card', href: labHref(file) }, [el('small', { text: 'Bài ' + n + ' · ' + name }), el('b', { text: ask }), el('span', { text: idea })])));
 
 const block = (title, body) => el('div', { class: 'blk' }, [el('b', { text: title }), body]);
 let filter = 'Tất cả';
@@ -255,7 +258,7 @@ const cards = Q.map((q, i) => {
     block('Ví dụ', el('p', { text: q.example })),
     block('Bị hỏi tiếp', el('dl', {}, q.follow.flatMap(([a, b]) => [el('dt', { text: a }), el('dd', { text: b })]))),
     block('Dễ trả lời sai', el('p', { class: 'trap', text: q.trap })),
-    el('p', {}, [el('a', { href: q.lab + '.html', text: 'Mở lại lab liên quan →' })])
+    el('p', {}, [el('a', { href: labHref(q.lab), text: 'Mở lại lab liên quan →' })])
   ]);
   return { q, node: el('article', { class: 'iq' }, [
     el('small', { text: 'Câu ' + (i + 1) + ' · ' + q.topic }), el('h3', { text: q.ask }), answer,
@@ -270,10 +273,10 @@ function refresh() {
   });
   count.textContent = 'Đã tự giải thích được ' + Q.filter((q) => done[q.ask]).length + '/' + Q.length + ' câu. Hãy nói thành tiếng trước khi mở đáp án.';
 }
-document.getElementById('app').append(
+document.getElementById('lessons').append(el('section', { class: 'lesson', id: 'interview' }, [
   el('h2', { text: 'Tổng hợp và câu hỏi phỏng vấn' }), goal,
   el('h3', { text: 'Cả series trong một trang' }), map,
   el('p', { class: 'spine', text: 'Một câu để nhớ: cắt đúng để có thứ mà tìm, tìm rộng để không sót, xếp lại để lấy đúng, đo ở từng khâu để biết sai ở đâu.' }),
-  el('h3', { text: Q.length + ' câu hỏi phỏng vấn' }), el('div', { class: 'filters' }, buttons), count, ...cards.map((c) => c.node));
+  el('h3', { text: Q.length + ' câu hỏi phỏng vấn' }), el('div', { class: 'filters' }, buttons), count, ...cards.map((c) => c.node)]));
 refresh();
 </script></body></html>
