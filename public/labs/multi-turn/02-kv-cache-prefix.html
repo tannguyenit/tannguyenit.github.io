@@ -193,6 +193,16 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .poc-out summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--mute); }
 .poc-out pre { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font: 12.5px/1.5 var(--mono); margin: 6px 0 10px; }
 .poc ol { padding-left: 20px; margin: 4px 0 0; }
+
+.goal, .plain { margin: 0 0 16px; padding: 14px 16px; border-radius: 8px; }
+.goal { background: var(--accent-soft); }
+.goal b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p, .goal ul { margin: 4px 0 10px; }
+.plain { background: var(--panel); border: 1px solid var(--line); }
+.plain h3 { margin-top: 0; }
+.plain .key { padding: 10px 12px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.plain pre { overflow-x: auto; font-size: 12.5px; }
+.sum .more > summary { cursor: pointer; font-weight: 700; color: var(--accent); margin-block: 10px; }
 </style></head><body><div class="wrap">
 <div class="topbar"><a href="index.html">← Danh sách lab</a><div class="mid"><a href="01-stateless.html">← Lab trước</a><a href="03-multi-turn-problems.html">Lab sau →</a></div></div>
 <nav id="tabs" hidden></nav><main id="lessons"></main>
@@ -308,6 +318,29 @@ lesson((() => {
     id: 'kv-prefix', nav: '2. KV cache & prefix', ref: '§1.2',
     title: 'Sửa một chữ ở đầu prompt, vì sao cả lịch sử phía sau phải tính lại?',
     hook: 'Bấm một kiểu sửa, hoặc gõ thẳng vào Request B. Khối xanh được dùng lại từ cache, khối cam phải prefill lại.',
+    goal: {
+      problem: 'Thêm đúng một dòng giờ vào đầu system prompt, câu trả lời vẫn đúng nhưng tiền input tăng vọt. Bài này giải thích model cache cái gì và vì sao một thay đổi nhỏ làm mất cache.',
+      outcomes: ['KV cache cất cái gì, khác Redis ở đâu?', 'Vì sao chỉ phần đầu giống nhau mới được dùng lại?', 'Sắp xếp prompt thế nào để không mất cache?']
+    },
+    plain: `<h3>Hiểu nhanh bằng lời thường</h3>
+<p class="key">Model <b>đọc prompt rồi ghi chú</b>. Lần sau gặp phần đầu <b>giống hệt</b> thì dùng lại ghi chú, khỏi đọc lại phần đó.</p>
+<h4>1. Mỗi request có hai việc</h4>
+<ul><li><b>Prefill = đọc đề:</b> đọc toàn bộ input và ghi chú cho từng token.</li><li><b>Decode = viết bài:</b> viết từng chữ, mỗi chữ nhìn lại ghi chú.</li></ul>
+<p>Prompt caching là <b>giữ lại ghi chú</b> của phần đọc đề. Câu trả lời vẫn được viết mới.</p>
+<h4>2. Ghi chú đó gọi là KV (Key, Value), không phải Redis</h4>
+<p>Với mỗi chữ, model tính một <b>key</b> (nhãn để chữ sau tìm tới) và một <b>value</b> (nội dung lấy về). Khác Redis: không khớp đúng một key, mà so với mọi key rồi pha trộn các value theo mức liên quan. Ví dụ "Con mèo không ăn cá vì <b>nó</b> no": chữ "nó" lấy phần lớn nội dung từ "mèo".</p>
+<p>Chỗ giống Redis là cách <b>tìm lại</b> ghi chú: lấy mã băm của phần đầu prompt làm chìa. Giống hệt thì trúng, hết hạn thì mất.</p>
+<h4>3. Vì sao chỉ dùng lại được phần đầu</h4>
+<p>Ghi chú của một chữ phụ thuộc <b>mọi chữ đứng trước nó</b>.</p>
+<pre>A: [Tôi] [nuôi] [một] [con mèo] [nó] [rất] [hư]
+B: [Tôi] [nuôi] [một] [cái xe]  [nó] [rất] [hư]
+    dùng lại được       khác từ đây: tính lại HẾT</pre>
+<p>"nó rất hư" nhìn giống nhau, nhưng một bên là mèo, một bên là xe. Giống Docker layer cache: sửa một dòng thì dòng đó và mọi dòng sau phải build lại.</p>
+<h4>4. Khi viết code</h4>
+<div class="tbl"><table><tr><th>Nên</th><th>Tránh</th></tr>
+<tr><td>Tools, system prompt cố định đặt đầu</td><td>Nhét giờ, tên khách vào system prompt</td></tr>
+<tr><td>Lịch sử chỉ nối thêm vào cuối</td><td>Sửa, xoá tin nhắn cũ ở giữa</td></tr>
+<tr><td>Giữ nguyên thứ tự tools và key JSON</td><td>Mỗi lần serialize một thứ tự khác</td></tr></table></div>`,
     terms: [
       ['Token', 'Mẩu chữ nhỏ mà model đọc, thường là một từ hoặc một phần của từ. "Tai nghe Pro X" có thể là 4 đến 6 token tuỳ tokenizer.'],
       ['Prefill', 'Pha model đọc cả prompt một lượt và tính KV cho từng token. Prompt 8.000 token thì tính KV cho 8.000 token.'],
@@ -329,6 +362,12 @@ lesson((() => {
       read: ['Request A là request trước, đã nằm trong cache. Request B là request tiếp theo. Bấm một nút để tạo B, hoặc tự sửa ô B.', 'Hàng ô vuông: mỗi ô là một block. Xanh là dùng lại, cam là prefill lại, ô viền đứt là block cuối chưa đủ token nên chưa được cache. Rê chuột lên ô để xem hash.', 'Đoạn chữ bên dưới tô màu từng token của B. Token gạch chân là token giống hệt A nhưng vẫn phải tính lại.', 'Token ở đây là ước lượng: tách theo từ và dấu câu, khoảng trắng dính vào token sau. Tokenizer thật (BPE) cho số khác, nhưng quy tắc prefix không đổi.']
     },
     summary: `<h3>Tóm tắt bài</h3>
+<ul><li>Cache cất <b>ghi chú (KV)</b> của phần đã đọc, không cất câu trả lời.</li>
+<li>Khớp từ đầu prompt. <b>Khác ở đâu thì mất từ đó trở đi.</b></li>
+<li>So theo chuỗi token thật gửi đi: thêm một khoảng trắng cũng là khác.</li>
+<li>Prompt phải đủ dài mới được cache, và dù làm đúng vẫn có lúc miss.</li></ul>
+<details class="more"><summary>Chi tiết kỹ thuật: cách các hệ thống cất cache</summary>
+<p>Phần này để tra cứu. Dùng API thì không cần nhớ. <b>vLLM</b> cất theo khối (như chia sổ thành từng trang 16 token), <b>SGLang</b> cất dạng cây (chung thân, khác nhánh), <b>API thương mại</b> có nhiều máy nên request phải tới đúng máy đang giữ ghi chú.</p>
 <p>Inference có hai pha. <b>Prefill</b> đọc cả input một lượt, tính key và value (KV) cho từng token ở từng layer, chạy song song được và tốn compute. <b>Decode</b> sinh từng token, mỗi token attend vào KV của tất cả token trước nó. Prompt caching giữ KV của prefix để request sau có cùng prefix dùng tiếp, giảm phần phải prefill.</p>
 <h4>Vì sao chỉ prefix</h4>
 <p>Attention là causal. Từ layer thứ hai trở đi, KV của token <code>i</code> phụ thuộc toàn bộ chuỗi <code>[0, i]</code>. Hai request khác nhau ở vị trí 3 thì KV của <code>t0</code> đến <code>t2</code> dùng lại được, KV từ vị trí 3 trở đi phải tính lại, kể cả khi <code>t4</code> đến <code>t7</code> giống hệt. Thứ cần so là <b>chuỗi token sau khi render</b>: khác khoảng trắng, thứ tự key JSON hay cách encode Unicode đều làm chuỗi khác.</p>
@@ -348,7 +387,7 @@ lesson((() => {
 <tr><td>Thêm, bớt, đổi thứ tự tools</td><td>Mất toàn bộ cache (tools nằm ở đầu prefix)</td></tr>
 <tr><td>Đổi model</td><td>Mất toàn bộ cache (cache gắn với model)</td></tr>
 </table></div>
-<div class="verdict"><b>Hai đặc điểm thực tế:</b> cache hit tính theo khối (OpenAI làm tròn xuống bội 128 token, trừ GPT-5.6+ báo đúng ranh giới; vLLM block 16 token; Claude theo breakpoint), prefix dưới ngưỡng tối thiểu không được cache và không có lỗi nào báo. Hầu hết provider làm <b>best effort</b>: thiết kế đúng tăng xác suất hit, không đảm bảo hit.</div>`,
+<div class="verdict"><b>Hai đặc điểm thực tế:</b> cache hit tính theo khối (OpenAI làm tròn xuống bội 128 token, trừ GPT-5.6+ báo đúng ranh giới; vLLM block 16 token; Claude theo breakpoint), prefix dưới ngưỡng tối thiểu không được cache và không có lỗi nào báo. Hầu hết provider làm <b>best effort</b>: thiết kế đúng tăng xác suất hit, không đảm bảo hit.</div></details>`,
     why: {
       c: 'Giữ phần đã gửi y nguyên từng byte và chỉ nối thêm ở cuối. Đặt thứ ổn định (tools, system) trước, thứ hay đổi (giờ, dữ liệu mới) ở message cuối. Lý do là cơ chế: KV của token i tính từ mọi token trước nó, nên chỉ phần đầu chung mới dùng lại được.',
       s: 'Viết lại một bản "tương đương" của lịch sử (đổi khoảng trắng, sort lại key, chuẩn hoá Unicode): cùng nghĩa nhưng khác token, mất cache từ chỗ khác đầu tiên. Đưa giờ hay ID vào system prompt: vỡ cache ở mọi request. Kỳ vọng engine tự nhận ra đoạn đuôi giống nhau: không thể, vì KV của đoạn đuôi đã khác.',
@@ -631,8 +670,15 @@ lesson((() => {
   };
 })());
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+function goal(g) {
+  return g ? el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]) : null;
 }
 
 function problem(p) {
@@ -701,7 +747,7 @@ function pocBlock(p) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), l.plain ? el('div', { class: 'plain', html: l.plain }) : null, terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), el('span', { html: l.why.c })]),
