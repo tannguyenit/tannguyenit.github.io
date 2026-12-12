@@ -28,7 +28,7 @@ function scopeCss(css) {
       j++;
     }
     const body = css.slice(open + 1, j - 1);
-    if (/^@(media|supports)/.test(head)) out += `${head}{${scopeCss(body)}}\n`;
+    if (/^@(media|supports|container)/.test(head)) out += `${head}{${scopeCss(body)}}\n`;
     else if (head.startsWith('@')) out += `${head}{${body}}\n`;
     else out += head.split(',').map((s) => prefixSelector(s.trim())).join(', ') + `{${body}}\n`;
     i = j;

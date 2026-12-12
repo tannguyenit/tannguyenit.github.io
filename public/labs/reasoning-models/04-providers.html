@@ -114,6 +114,12 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum table { border-collapse: collapse; font-size: 13px; min-width: 520px; width: 100%; }
 .sum th, .sum td { text-align: left; vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); }
 .sum th { background: var(--bg); font-weight: 700; }
+table.rt-cards, table.rt-cards tbody { display: block; width: 100% !important; min-width: 0 !important; }
+table.rt-cards tr.rt-head { display: none; }
+table.rt-cards tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+table.rt-cards td, table.rt-cards th { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; text-align: left; }
+table.rt-cards .rt-full { grid-column: 1 / -1; border: 0; padding: 0 2px; max-width: none !important; }
+table.rt-cards [data-label]::before { content: attr(data-label); display: block; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
 .sum tr.cur td { background: var(--accent-soft); }
 .sum .verdict { font-size: 13.5px; border: 1px dashed var(--line); border-radius: 6px; padding: 8px 12px; margin: 10px 0; color: var(--mute); }
 .sum .verdict b { color: var(--ink); }
@@ -193,6 +199,16 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .poc-out summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--mute); }
 .poc-out pre { overflow-x: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font: 12.5px/1.5 var(--mono); margin: 6px 0 10px; }
 .poc ol { padding-left: 20px; margin: 4px 0 0; }
+
+.goal, .plain { margin: 0 0 16px; padding: 14px 16px; border-radius: 8px; }
+.goal { background: var(--accent-soft); }
+.goal b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.goal p, .goal ul { margin: 4px 0 10px; }
+.plain { background: var(--panel); border: 1px solid var(--line); }
+.plain h3 { margin-top: 0; }
+.plain .key { padding: 10px 12px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.plain pre { overflow-x: auto; font-size: 12.5px; }
+.sum .more > summary { cursor: pointer; font-weight: 700; color: var(--accent); margin-block: 10px; }
 </style></head><body><div class="wrap">
 <div class="topbar"><a href="index.html">← Danh sách lab</a><div class="mid"><a href="03-multi-turn-reasoning.html">← Lab trước</a><a href="05-effort-prompt-tools-json.html">Lab sau →</a></div></div>
 <nav id="tabs" hidden></nav><main id="lessons"></main>
@@ -654,8 +670,15 @@ lesson((() => {
   };
 })());
 function terms(list) {
-  return el('details', { class: 'terms', open: '' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
+  return el('details', { class: 'terms' }, [el('summary', { text: 'Thuật ngữ cần biết (' + list.length + ')' }),
     el('dl', {}, list.flatMap(([t, d]) => [el('dt', { text: t }), el('dd', { text: d })]))]);
+}
+
+function goal(g) {
+  return g ? el('section', { class: 'goal' }, [
+    el('b', { text: 'Bài này giải quyết vấn đề gì' }), el('p', { text: g.problem }),
+    el('b', { text: 'Học xong bạn trả lời được' }), el('ul', {}, g.outcomes.map((o) => el('li', { text: o })))
+  ]) : null;
 }
 
 function problem(p) {
@@ -724,7 +747,7 @@ function pocBlock(p) {
     const stage = el('div', { class: 'stage' });
     host.append(el('section', { class: 'lesson', id: l.id }, [
       el('div', { class: 'eyebrow', text: (l.id === 'workflow' ? 'Workflow tổng hợp' : `Bài ${parseInt(l.nav, 10)}`) + ` · README ${l.ref}` }),
-      el('h2', { text: l.title }), terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
+      el('h2', { text: l.title }), goal(l.goal), l.plain ? el('div', { class: 'plain', html: l.plain }) : null, terms(l.terms), problem(l.problem), el('p', { class: 'hook', text: l.hook }), stage, deepDive(l.deep),
       el('div', { class: 'sum', html: l.summary || '' }),
       el('div', { class: 'why' }, [
         el('div', { class: 'c' }, [el('b', { text: 'Chọn gì, vì sao' }), el('span', { html: l.why.c })]),
@@ -735,5 +758,34 @@ function pocBlock(p) {
     ]));
     try { l.mount(stage); } catch (e) { stage.append(el('p', { class: 'bad', text: 'Lỗi tải minh hoạ: ' + e.message })); }
   });
+})();
+
+(function responsiveTables() {
+  const MIN_COL_PX = 150;
+  const host = document.getElementById('lessons');
+  function fit(t) {
+    const w = t.parentElement.clientWidth;
+    if (!w) return;
+    t.classList.remove('rt-cards');
+    if (t.rows[0].cells.length * MIN_COL_PX > w || t.scrollWidth > w + 1) t.classList.add('rt-cards');
+  }
+  const ro = new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(':scope > table[data-rt]').forEach(fit)));
+  function prep(t) {
+    if (t.dataset.rt || t.rows.length < 2 || t.querySelector('[colspan],[rowspan]')) return;
+    const head = t.rows[0], n = head.cells.length;
+    if (n < 4 || [...head.cells].some((c) => c.tagName !== 'TH')) return;
+    t.dataset.rt = '1';
+    head.classList.add('rt-head');
+    const labels = [...head.cells].map((c) => c.textContent.trim());
+    [...t.rows].slice(1).forEach((r) => [...r.cells].forEach((c, i) => {
+      if (i === 0 || !labels[i]) c.classList.add('rt-full');
+      else if (!c.dataset.label) c.dataset.label = labels[i];
+    }));
+    ro.observe(t.parentElement);
+    fit(t);
+  }
+  const scan = () => host.querySelectorAll('table').forEach(prep);
+  new MutationObserver(scan).observe(host, { childList: true, subtree: true });
+  scan();
 })();
 </script></body></html>

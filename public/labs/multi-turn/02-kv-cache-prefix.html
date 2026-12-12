@@ -114,6 +114,12 @@ footer.end { padding-block: 40px 56px; color: var(--mute); font-size: 13px; }
 .sum table { border-collapse: collapse; font-size: 13px; min-width: 520px; width: 100%; }
 .sum th, .sum td { text-align: left; vertical-align: top; padding: 7px 10px; border: 1px solid var(--line); }
 .sum th { background: var(--bg); font-weight: 700; }
+table.rt-cards, table.rt-cards tbody { display: block; width: 100% !important; min-width: 0 !important; }
+table.rt-cards tr.rt-head { display: none; }
+table.rt-cards tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+table.rt-cards td, table.rt-cards th { display: block; border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; text-align: left; }
+table.rt-cards .rt-full { grid-column: 1 / -1; border: 0; padding: 0 2px; max-width: none !important; }
+table.rt-cards [data-label]::before { content: attr(data-label); display: block; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
 .sum tr.cur td { background: var(--accent-soft); }
 .sum .verdict { font-size: 13.5px; border: 1px dashed var(--line); border-radius: 6px; padding: 8px 12px; margin: 10px 0; color: var(--mute); }
 .sum .verdict b { color: var(--ink); }
@@ -758,5 +764,34 @@ function pocBlock(p) {
     ]));
     try { l.mount(stage); } catch (e) { stage.append(el('p', { class: 'bad', text: 'Lỗi tải minh hoạ: ' + e.message })); }
   });
+})();
+
+(function responsiveTables() {
+  const MIN_COL_PX = 150;
+  const host = document.getElementById('lessons');
+  function fit(t) {
+    const w = t.parentElement.clientWidth;
+    if (!w) return;
+    t.classList.remove('rt-cards');
+    if (t.rows[0].cells.length * MIN_COL_PX > w || t.scrollWidth > w + 1) t.classList.add('rt-cards');
+  }
+  const ro = new ResizeObserver((es) => es.forEach((e) => e.target.querySelectorAll(':scope > table[data-rt]').forEach(fit)));
+  function prep(t) {
+    if (t.dataset.rt || t.rows.length < 2 || t.querySelector('[colspan],[rowspan]')) return;
+    const head = t.rows[0], n = head.cells.length;
+    if (n < 4 || [...head.cells].some((c) => c.tagName !== 'TH')) return;
+    t.dataset.rt = '1';
+    head.classList.add('rt-head');
+    const labels = [...head.cells].map((c) => c.textContent.trim());
+    [...t.rows].slice(1).forEach((r) => [...r.cells].forEach((c, i) => {
+      if (i === 0 || !labels[i]) c.classList.add('rt-full');
+      else if (!c.dataset.label) c.dataset.label = labels[i];
+    }));
+    ro.observe(t.parentElement);
+    fit(t);
+  }
+  const scan = () => host.querySelectorAll('table').forEach(prep);
+  new MutationObserver(scan).observe(host, { childList: true, subtree: true });
+  scan();
 })();
 </script></body></html>
